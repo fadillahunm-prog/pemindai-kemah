@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemindai QR Registrasi</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#2b1a0e;color:#fff;text-align:center}
+h1{font-size:18px;padding:14px;margin:0;border-bottom:4px solid #d9a520}
+video{width:100%;max-width:520px;margin-top:12px;border-radius:12px;background:#000}
+button{font:inherit;padding:12px 18px;margin:8px;border:0;border-radius:8px;background:#d9a520;color:#2b1a0e;font-weight:700}
+p{padding:0 16px}
+</style>
+</head>
+<body>
+<h1>⛺ Pemindai QR Registrasi</h1>
+<video id="video" playsinline muted></video>
+<p id="pesan">Tekan tombol untuk membuka kamera.</p>
+<button id="mulai">Buka kamera</button>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+var video = document.getElementById('video'), pesan = document.getElementById('pesan'), tombol = document.getElementById('mulai');
+var kanvas = document.createElement('canvas'), aliran = null;
+
+function berhenti() {
+  if (aliran) aliran.getTracks().forEach(function (t) { t.stop(); });
+  aliran = null;
+  tombol.hidden = false;
+}
+function mulai() {
+  if (aliran) return;
+  tombol.hidden = true;
+  pesan.textContent = 'Membuka kamera…';
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+    aliran = s;
+    video.srcObject = s;
+    return video.play();
+  }).then(function () {
+    pesan.textContent = 'Arahkan kamera ke QR pada kartu regu.';
+    baca();
+  }).catch(function (e) {
+    berhenti();
+    pesan.textContent = 'Kamera tidak bisa dibuka (' + e.name + '). Izinkan kamera di pengaturan browser dan buka halaman ini di Chrome atau Safari.';
+  });
+}
+function baca() {
+  if (!aliran) return;
+  if (video.videoWidth) {
+    var skala = Math.min(1, 800 / video.videoWidth);
+    kanvas.width = video.videoWidth * skala;
+    kanvas.height = video.videoHeight * skala;
+    var x = kanvas.getContext('2d', { willReadFrequently: true });
+    x.drawImage(video, 0, 0, kanvas.width, kanvas.height);
+    var hasil = jsQR(x.getImageData(0, 0, kanvas.width, kanvas.height).data, kanvas.width, kanvas.height);
+    if (hasil) {
+      // Hanya membuka link aplikasi registrasi (Google Apps Script)
+      if (/^https:\/\/script\.google\.com\/(a\/)?.*\/exec\?t=[A-Za-z0-9]+$/.test(hasil.data)) {
+        berhenti();
+        if (navigator.vibrate) navigator.vibrate(150);
+        location.href = hasil.data;
+        return;
+      }
+      pesan.textContent = 'QR ini bukan kartu registrasi.';
+    }
+  }
+  setTimeout(baca, 200);
+}
+tombol.onclick = mulai;
+// Saat kembali dengan tombol "Back", tampilkan lagi tombol kamera
+window.addEventListener('pagehide', berhenti);
+</script>
+</body>
+</html>
